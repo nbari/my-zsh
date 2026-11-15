@@ -223,8 +223,85 @@ else
 fi
 
 # ----------------------------------------------------------------------------
-# git log
+# git helpers
 # ----------------------------------------------------------------------------
+gsync() {
+    emulate -L zsh
+
+    if (( $# )); then
+        print -u2 -- 'Usage: gsync'
+        return 2
+    fi
+
+    if [[ $(git rev-parse --is-inside-work-tree 2>/dev/null) != true ]]; then
+        print -u2 -- 'gsync: run inside a Git working tree.'
+        return 1
+    fi
+
+    local changes marker
+    changes=$(git status --porcelain --untracked-files=normal) || return 1
+    if [[ -n "$changes" ]]; then
+        print -u2 -- 'gsync: commit or stash your changes (including untracked files) first.'
+        return 1
+    fi
+    for marker in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD BISECT_START rebase-merge rebase-apply sequencer; do
+        if [[ -e $(git rev-parse --git-path "$marker") ]]; then
+            print -u2 -- 'gsync: finish the Git operation already in progress first.'
+            return 1
+        fi
+    done
+
+    git fetch --all --prune || return 1
+
+    local current refs ref old upstream branch target worktree
+    local result=0
+    current=$(git symbolic-ref -q HEAD)
+    refs=$(git for-each-ref --format='%(refname) %(objectname) %(upstream)' refs/heads/) || return 1
+    while IFS=' ' read -r ref old upstream; do
+        [[ -n "$ref" ]] || continue
+        branch=${ref#refs/heads/}
+        if [[ -z "$upstream" ]]; then
+            print -- "gsync: $branch skipped (no upstream)."
+            continue
+        fi
+        if ! target=$(git rev-parse --verify "$upstream" 2>/dev/null); then
+            print -u2 -- "gsync: $branch skipped (upstream $upstream is missing)."
+            result=1
+            continue
+        fi
+        if [[ "$old" == "$target" ]]; then
+            print -- "gsync: $branch is up to date."
+            continue
+        fi
+        if git merge-base --is-ancestor "$target" "$old"; then
+            print -- "gsync: $branch has local commits ahead of its upstream; push them to share."
+            continue
+        fi
+        if ! git merge-base --is-ancestor "$old" "$target"; then
+            print -u2 -- "gsync: $branch skipped (diverged from upstream; merge or rebase manually)."
+            result=1
+            continue
+        fi
+
+        if [[ "$ref" == "$current" ]]; then
+            # Let Git update the checked-out branch, index, and working tree together.
+            git -c merge.autostash=false merge --ff-only "$target" || { result=1; continue; }
+        else
+            worktree=$(git for-each-ref --format='%(worktreepath)' "$ref") || return 1
+            if [[ -n "$worktree" ]]; then
+                print -u2 -- "gsync: $branch skipped (checked out in $worktree)."
+                result=1
+                continue
+            fi
+            # The expected old value prevents overwriting a concurrent ref update.
+            git update-ref -m "gsync: fast-forward from $upstream" "$ref" "$target" "$old" || { result=1; continue; }
+        fi
+        print -- "gsync: $branch fast-forwarded."
+    done <<< "$refs"
+
+    return $result
+}
+
 gl() {
     local -a args
     local all_history=0 parsing_options=1
