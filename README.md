@@ -3,6 +3,22 @@ my zsh dotfiles
 
 `pyclean` recursively removes Python `__pycache__` directories under the current directory.
 
+## AI command suggestion
+
+Type `?` on an empty prompt, describe the task after `ai❯`, and press Enter.
+The suggested command is put on the prompt for you to review or edit; press
+Enter again to run it. Nothing runs on its own, and keys typed while it is
+thinking are discarded. Ctrl-C or an empty description cancels. A `?` anywhere
+else is a normal character.
+
+It uses the Claude Code CLI (`claude -p`) with tools, MCP servers, hooks and
+slash commands disabled, so it needs `claude` installed and logged in.
+
+- `MY_ZSH_AI_MODEL`: Claude model, default `haiku`.
+- `MY_ZSH_AI_TIMEOUT`: seconds before giving up, default `30`.
+
+The code lives in `ai.zsh`; run `zsh -f tests/ai.zsh` to test it.
+
 ## Sync Git branches
 
 Run `gsync` inside a repository to fetch all remotes and fast-forward every local
