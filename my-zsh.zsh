@@ -339,9 +339,9 @@ gla() {
 # ----------------------------------------------------------------------------
 # prompt slick
 # ----------------------------------------------------------------------------
-export SLICK_PROMPT_GIT_REMOTE_BEHIND=
-export SLICK_PROMPT_GIT_REMOTE_AHEAD=
-export SLICK_PROMPT_GIT_AUTH_SYMBOL=
+# export SLICK_PROMPT_GIT_REMOTE_BEHIND=
+# export SLICK_PROMPT_GIT_REMOTE_AHEAD=
+# export SLICK_PROMPT_GIT_AUTH_SYMBOL=
 # Load slick separately, for example via: zinit light nbari/slick
 
 
